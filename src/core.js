@@ -3,8 +3,8 @@
 // 轉換順序（對應規格）：
 //   1. 詞庫：以「最少切分」選詞，平手時少改合併字者優先，再平手取靠右的較長詞。
 //   2. 不在詞裡的字：必轉表有就換。
-//   3. 同形合併字沒有詞證據：留原字；ambiguous 名單上的回報待查。
-//   4. 量詞規則：數詞／指示詞＋只＋常見名詞 → 隻。
+//   3. 前後文規則（keep.json 的 rules）：例如 數詞＋只＋常見名詞 → 隻、句首或標點後的 并 → 並。
+//   4. 同形合併字沒有詞證據：留原字；ambiguous 名單上的回報待查。
 //   5. 不升格防護：任何替換若產生 noUpgrade 的異體，換回台灣日常寫法。
 
 const PUNCT = new Set([...'，。！？、；：,.!?;:「」『』（）()《》〈〉【】…—～~“”‘’"\' \t\r\n']);
@@ -18,7 +18,7 @@ const PUNCT = new Set([...'，。！？、；：,.!?;:「」『』（）()《》
  *     keep: Record<string, string[]>,
  *     ambiguous: Record<string, string[]>,
  *     alternates: Record<string, string[]>,
- *     classifier?: { char: string, to: string, before: string, after: string },
+ *     rules?: { char: string, to: string, before: string, start?: boolean, after?: string }[],
  *   },
  * }} data
  */
@@ -37,13 +37,21 @@ export function createConverter(data) {
 
   const trie = buildTrie(data.phrases, identityOk);
 
-  const cls = policy.classifier;
-  const classifier = cls && {
-    char: cls.char,
-    to: cls.to,
-    before: new Set([...cls.before]),
-    after: new Set([...cls.after]),
-  };
+  /** @type {Map<string, { to: string, before: Set<string>, start: boolean, after: Set<string> | null }[]>} */
+  const rules = new Map();
+  for (const rule of policy.rules ?? []) {
+    if ([...rule.char].length !== 1 || [...rule.to].length !== 1) {
+      throw new Error(`規則的 char 與 to 都必須是單一字：${rule.char} → ${rule.to}`);
+    }
+    const list = rules.get(rule.char) ?? [];
+    list.push({
+      to: rule.to,
+      before: new Set([...(rule.before ?? '')]),
+      start: rule.start === true,
+      after: rule.after == null ? null : new Set([...rule.after]),
+    });
+    rules.set(rule.char, list);
+  }
 
   /**
    * @param {string} text
@@ -109,8 +117,9 @@ export function createConverter(data) {
     for (let i = 0; i < n; i++) {
       if (fromPhrase[i]) continue;
       const ch = chars[i];
-      if (classifier && ch === classifier.char && isClassifier(chars, i, classifier)) {
-        out[i] = classifier.to;
+      const rule = rules.get(ch)?.find((r) => matches(chars, i, r));
+      if (rule) {
+        out[i] = rule.to;
         continue;
       }
       const m = must.get(ch);
@@ -152,9 +161,10 @@ export function createConverter(data) {
   return convert;
 }
 
-function isClassifier(chars, i, rule) {
+function matches(chars, i, rule) {
   const prev = chars[i - 1];
-  if (prev === undefined || !rule.before.has(prev)) return false;
+  if (prev === undefined ? !rule.start : !rule.before.has(prev)) return false;
+  if (rule.after === null) return true;
   const next = chars[i + 1];
   return next === undefined || PUNCT.has(next) || rule.after.has(next);
 }

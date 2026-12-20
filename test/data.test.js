@@ -82,9 +82,16 @@ test('phrases.json：同一個詞不重複出現在兩組', () => {
   assert.deepEqual(dup, []);
 });
 
-test('量詞規則的字元都是單一字', () => {
-  const cls = keep.classifier;
-  assert.equal(cls.char, '只');
-  assert.equal(cls.to, '隻');
-  assert.ok(cls.char in ambiguous);
+test('keep.json 的 rules：只換合併字，換成的字是它允許的寫法', () => {
+  assert.ok(Array.isArray(keep.rules) && keep.rules.length > 0);
+  for (const rule of keep.rules) {
+    assert.ok(one(rule.char) && one(rule.to), `${rule.char}→${rule.to}`);
+    assert.ok(rule.char in ambiguous || rule.char in keepList, `${rule.char} 不是合併字`);
+    assert.ok(allowed(rule.char).has(rule.to), `${rule.char}→${rule.to} 不允許`);
+    assert.ok(!(rule.to in noUpgrade), `${rule.char}→${rule.to} 是不升格的異體`);
+    assert.equal(typeof rule.before, 'string');
+    assert.ok(rule.before.length > 0 || rule.start === true, `${rule.char} 規則沒有前文條件`);
+    assert.ok(rule.after === undefined || typeof rule.after === 'string');
+    assert.ok(rule.start === undefined || typeof rule.start === 'boolean');
+  }
 });

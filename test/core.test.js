@@ -44,8 +44,57 @@ test('量詞：數詞／指示詞＋只＋名詞 → 隻；只有、只是、只
     ['只好放弃', '只好放棄'],
     ['唯一只有他', '唯一只有他'],
     ['统一只能这样', '統一只能這樣'],
+    ['十余只小鸡', '十餘隻小雞'],
   ];
   for (const [input, expected] of cases) assert.equal(convert(input).text, expected, input);
+});
+
+test('規則：句首或標點後的 并 → 並；數字後的 余 → 餘；詞庫優先', () => {
+  const cases = [
+    ['并对此表示欢迎', '並對此表示歡迎', ''],
+    ['他来了，并带来礼物', '他來了，並帶來禮物', ''],
+    ['讨论并通过', '討論并通過', '并'],
+    ['，并购案', '，併購案', ''],
+    ['共20余人', '共20餘人', ''],
+    ['余下的钱', '餘下的錢', ''],
+    ['余先生', '余先生', '余'],
+  ];
+  for (const [input, expected, marks] of cases) {
+    const { text, ambiguous } = convert(input);
+    assert.equal(text, expected, input);
+    assert.equal(ambiguous.map((a) => a.char).join(''), marks, input);
+  }
+});
+
+test('自訂規則：start、after 省略與 after 名單', () => {
+  const custom = createConverter({
+    must: {},
+    phrases: { 并: { 合并: '合併' } },
+    keep: {
+      noUpgrade: {},
+      keep: {},
+      ambiguous: { 并: ['並', '併'], 只: ['只', '隻'] },
+      alternates: {},
+      rules: [
+        { char: '并', to: '並', before: '，', start: true },
+        { char: '只', to: '隻', before: '一', after: '猫' },
+      ],
+    },
+  });
+  assert.equal(custom('并且').text, '並且');
+  assert.equal(custom('甲，并乙').text, '甲，並乙');
+  assert.equal(custom('甲并乙').text, '甲并乙');
+  assert.equal(custom('，合并').text, '，合併', '詞庫優先於規則');
+  assert.equal(custom('一只猫').text, '一隻猫');
+  assert.equal(custom('一只。').text, '一隻。', '後面是標點也算');
+  assert.equal(custom('一只狗').text, '一只狗');
+  assert.throws(
+    () => createConverter({
+      must: {}, phrases: {},
+      keep: { noUpgrade: {}, keep: {}, ambiguous: {}, alternates: {}, rules: [{ char: '并且', to: '並', before: '' }] },
+    }),
+    /單一字/,
+  );
 });
 
 test('切分：同分時少改合併字、再取靠右的長詞', () => {

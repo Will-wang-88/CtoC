@@ -56,6 +56,12 @@ const force = Object.fromEntries(
   Object.entries(overrides.force).filter(([k]) => !k.startsWith('$')),
 );
 
+// force 與 skip 不能重疊：同一個字不能既是必轉、又是同形合併字或排除字。
+const conflicts = Object.keys(force).filter((s) => skip.has(s));
+if (conflicts.length) {
+  throw new Error(`must-overrides.json 的 force 與 keep／ambiguous／exclude 重疊：${conflicts.join(' ')}`);
+}
+
 const must = {};
 const unresolved = [];
 const skippedRare = [];

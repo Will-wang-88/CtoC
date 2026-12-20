@@ -33,7 +33,11 @@ export interface Dictionaries {
     ambiguous: Record<string, string[]>;
     /** 必轉字在詞庫中允許的例外寫法。 */
     alternates: Record<string, string[]>;
-    classifier?: { char: string; to: string; before: string; after: string };
+    /**
+     * 前後文規則，只用在沒有詞證據的單字：前一字在 before 裡（start 為 true 時文字開頭也算），
+     * 且 after 省略、或後一字在 after 裡、或後一字是標點／句尾，就把 char 換成 to。
+     */
+    rules?: { char: string; to: string; before: string; start?: boolean; after?: string }[];
   };
 }
 
