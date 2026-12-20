@@ -1,0 +1,40 @@
+{
+  "name": "ctoc",
+  "version": "0.1.0",
+  "private": true,
+  "description": "簡體轉台灣日常用字：只改台灣不會這樣寫的字形，不把已經能用的字升格成較少人寫的正字。",
+  "type": "module",
+  "license": "UNLICENSED",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./core": {
+      "types": "./src/core.d.ts",
+      "default": "./src/core.js"
+    },
+    "./data/must.json": "./data/must.json",
+    "./data/phrases.json": "./data/phrases.json",
+    "./data/keep.json": "./data/keep.json"
+  },
+  "bin": {
+    "ctoc": "./bin/ctoc.js"
+  },
+  "files": [
+    "src",
+    "data",
+    "bin",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=20.10"
+  },
+  "scripts": {
+    "test": "node --test",
+    "build:must": "node scripts/build-must.mjs"
+  },
+  "devDependencies": {
+    "unicode-simplified-traditional": "1.0.0"
+  }
+}
